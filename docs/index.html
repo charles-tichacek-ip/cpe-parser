@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPE Parser Demo</title>
+<meta name="description" content="Interactive demo of CPE Parser: Claude-powered extraction of CPE certificates into a reviewed compliance log. Sample data only.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0c0f18;
+  --surface:   #131720;
+  --border:    #1e2535;
+  --border-hi: #2d3a52;
+  --text:      #e2e8f0;
+  --text-2:    #7c8fa6;
+  --text-3:    #3d4f63;
+  --indigo:    #6366f1;
+  --indigo-lo: #1e1b4b;
+  --green:     #22c55e;
+  --amber:     #f59e0b;
+  --red:       #ef4444;
+  --mono:      'IBM Plex Mono', monospace;
+}
+
+html, body, #root {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Layout ── */
+.app-layout { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.sidebar-logo {
+  padding: 0 20px 24px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.sidebar-logo-mark {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--indigo);
+}
+
+.sidebar-logo-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.sidebar-logo-tagline {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 20px;
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.12s;
+  border-left: 2px solid transparent;
+}
+
+.nav-item:hover { color: var(--text); background: rgba(99,102,241,0.06); }
+.nav-item.active { color: var(--indigo); border-left-color: var(--indigo); background: rgba(99,102,241,0.08); }
+
+.nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+.main-content { flex: 1; overflow-y: auto; }
+
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 40px 32px;
+}
+
+/* ── Typography ── */
+.eyebrow {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--indigo);
+  margin-bottom: 6px;
+}
+
+h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+h2 { font-size: 16px; font-weight: 600; color: var(--text); }
+
+.page-header { margin-bottom: 32px; }
+.page-header .sub { color: var(--text-2); margin-top: 6px; max-width: 560px; }
+
+.count-badge {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-2);
+  margin-left: 8px;
+}
+
+.section-title { margin: 32px 0 14px; }
+.muted { color: var(--text-2); }
+.mono { font-family: var(--mono); font-size: 12px; }
+
+/* ── Buttons ── */
+.btn-primary {
+  background: var(--indigo);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.btn-primary:hover { background: #4f46e5; }
+.btn-primary:disabled, .btn-primary.disabled { background: var(--border); color: var(--text-3); cursor: not-allowed; }
+.btn-primary.small { padding: 6px 12px; font-size: 12px; }
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border-hi);
+  color: var(--text-2);
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  transition: all 0.12s;
+}
+.btn-ghost:hover { border-color: var(--indigo); color: var(--text); }
+.btn-ghost.small { padding: 5px 10px; font-size: 12px; }
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--indigo);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: none;
+}
+.link-btn:hover { text-decoration: underline; }
+
+.btn-accept {
+  background: #166534;
+  color: #86efac;
+  border: 1px solid #166534;
+  border-radius: 6px;
+  padding: 8px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.btn-accept:hover:not(:disabled) { background: #15803d; }
+.btn-accept:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-reject {
+  background: transparent;
+  border: 1px solid #7f1d1d;
+  color: #fca5a5;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.btn-reject:hover:not(:disabled) { background: #1c0a0a; }
+.btn-reject:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── Form fields ── */
+.field-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 0.12s;
+}
+.field-input:focus { border-color: var(--indigo); }
+.field-input[type="number"] { -moz-appearance: textfield; }
+textarea.field-input { resize: vertical; line-height: 1.5; min-height: 56px; }
+select.field-input option { background: var(--surface); }
+
+.field-wrap { margin-bottom: 14px; }
+.field-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin-bottom: 5px;
+}
+.field-wrap.low-conf .field-input { border-color: #92400e; }
+.low-conf-dot { color: var(--amber); margin-left: 5px; font-size: 11px; }
+.field-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.check-group { display: flex; gap: 6px; flex-wrap: wrap; }
+.check-chip {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: all 0.12s;
+  user-select: none;
+}
+.check-chip.active { background: var(--indigo-lo); border-color: var(--indigo); color: #a5b4fc; }
+.check-chip input { display: none; }
+
+.toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--text); }
+.toggle input { accent-color: var(--indigo); width: 14px; height: 14px; }
+
+/* ── Upload page ── */
+.dropzone {
+  border: 2px dashed var(--border-hi);
+  border-radius: 12px;
+  padding: 60px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  background: var(--surface);
+}
+.dropzone:hover, .dropzone.dragging { border-color: var(--indigo); background: rgba(99,102,241,0.04); }
+.dropzone.loading { cursor: wait; }
+.drop-icon { font-size: 32px; margin-bottom: 12px; }
+.drop-label { font-size: 16px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+.drop-hint { font-size: 13px; color: var(--text-2); }
+
+.upload-notes { margin-top: 24px; display: flex; flex-direction: column; gap: 8px; }
+.note-item { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; color: var(--text-2); }
+.note-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border-hi); flex-shrink: 0; margin-top: 6px; }
+
+.error-banner {
+  background: #1c0a0a;
+  border: 1px solid #7f1d1d;
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+/* ── Review page ── */
+.review-page { max-width: 100%; padding: 32px; }
+.review-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 24px; }
+.review-layout { display: grid; grid-template-columns: 300px 1fr; gap: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; height: calc(100vh - 140px); }
+
+.review-left { border-right: 1px solid var(--border); overflow-y: auto; background: var(--surface); }
+.list-section { padding: 12px 0; }
+.list-section-label {
+  font-family: var(--mono); font-size: 10px; font-weight: 500;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--text-3); padding: 4px 16px 8px;
+}
+
+.list-row {
+  padding: 10px 16px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: all 0.1s;
+}
+.list-row:hover { background: rgba(99,102,241,0.05); }
+.list-row.active { background: rgba(99,102,241,0.08); border-left-color: var(--indigo); }
+.list-row.done { opacity: 0.5; }
+
+.list-row-date { font-family: var(--mono); font-size: 11px; color: var(--text-2); margin-bottom: 2px; }
+.list-row-title { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.3; margin-bottom: 4px; }
+.list-row-meta { font-size: 11px; color: var(--text-2); display: flex; gap: 6px; align-items: center; }
+
+.dup-badge { background: #7f1d1d; color: #fca5a5; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 3px; letter-spacing: 0.06em; }
+.low-badge { background: #78350f; color: #fde68a; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 3px; letter-spacing: 0.06em; }
+.status-accepted { color: var(--green); font-size: 11px; }
+.status-rejected { color: var(--text-2); font-size: 11px; }
+
+.review-right { padding: 24px; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+.detail-fields { flex: 1; overflow-y: auto; padding-right: 4px; }
+.review-right.empty-right { align-items: center; justify-content: center; }
+
+.detail-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.detail-filename { font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+.dup-banner { font-size: 11px; color: #fca5a5; background: #1c0a0a; border: 1px solid #7f1d1d; padding: 2px 8px; border-radius: 4px; }
+.detail-actions { display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--border); margin-top: 16px; }
+.action-msg { font-size: 12px; color: var(--green); margin-right: auto; }
+
+.empty-state { padding: 40px; text-align: center; color: var(--text-2); font-size: 13px; }
+
+.desig-categories { display: flex; flex-direction: column; gap: 8px; }
+.desig-cat-row { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: center; }
+.desig-cat-label { font-family: var(--mono); font-size: 11px; font-weight: 600; color: #a5b4fc; }
+
+/* ── Reporting page ── */
+.year-tabs { display: flex; gap: 4px; margin-bottom: 24px; }
+.year-tab {
+  padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border);
+  background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all 0.12s;
+}
+.year-tab:hover { border-color: var(--border-hi); color: var(--text); }
+.year-tab.active { background: var(--indigo-lo); border-color: var(--indigo); color: #a5b4fc; }
+
+.compliance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 40px; }
+.compliance-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+.card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.desig-name { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; }
+.card-cycle { font-size: 11px; color: var(--text-2); margin-bottom: 14px; }
+.metric-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.metric-label { font-size: 11px; color: var(--text-2); }
+.metric-value { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--text); }
+.card-footer { font-size: 11px; color: var(--text-3); margin-top: 12px; }
+.progress-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 2px; transition: width 0.4s; }
+
+.yoy-section { margin-top: 8px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.cpe-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cpe-table th { text-align: left; padding: 10px 16px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); border-bottom: 1px solid var(--border); background: var(--surface); }
+.cpe-table td { padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.cpe-table tr:last-child td { border-bottom: none; }
+.cpe-table tr:hover td { background: rgba(99,102,241,0.03); }
+.year-cell { font-family: var(--mono); font-size: 12px; }
+.current-tag { font-size: 10px; color: var(--indigo); margin-left: 6px; font-family: var(--mono); }
+.cpe-table td.met { color: var(--green); }
+.cpe-table td.partial { color: var(--amber); }
+.cpe-table td.empty { color: var(--text-3); }
+
+/* ── Records page ── */
+.header-actions { display: flex; gap: 10px; }
+.filter-bar { display: flex; gap: 10px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+.filter-select { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; padding: 6px 10px; outline: none; cursor: pointer; }
+.filter-select:focus { border-color: var(--indigo); }
+.filter-count { font-size: 12px; color: var(--text-2); margin-left: auto; font-family: var(--mono); }
+
+.records-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.records-table th { text-align: left; padding: 9px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); border-bottom: 1px solid var(--border); background: var(--surface); }
+.records-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.records-table tr:last-child td { border-bottom: none; }
+.records-table tr:hover td { background: rgba(99,102,241,0.03); }
+.records-table tr.row-selected td { background: rgba(99,102,241,0.06); }
+.check-col { width: 40px; }
+.date-cell { font-family: var(--mono); font-size: 12px; white-space: nowrap; width: 100px; }
+.title-cell { font-weight: 500; }
+.provider-cell { color: var(--text-2); }
+.hours-cell { font-family: var(--mono); font-weight: 500; }
+.empty-row { text-align: center; color: var(--text-2); padding: 40px !important; }
+.totals-bar { display: flex; gap: 8px; align-items: center; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-top: none; border-radius: 0 0 8px 8px; font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+.totals-bar .sep { color: var(--border-hi); }
+
+.desig-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.desig-chip { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: var(--indigo-lo); color: #a5b4fc; border: 1px solid #312e81; letter-spacing: 0.04em; }
+.desig-chip.large { font-size: 12px; padding: 3px 9px; }
+.ver-yes { color: var(--green); font-size: 12px; }
+.ver-no { color: var(--text-2); font-size: 12px; }
+
+/* ── Detail page ── */
+.detail-page { max-width: 800px; }
+.detail-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.saved-flash { font-size: 12px; color: var(--green); font-family: var(--mono); }
+.detail-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
+.detail-top-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; margin-bottom: 32px; }
+.detail-field { }
+.detail-field-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); margin-bottom: 4px; }
+.detail-field-value { font-size: 14px; color: var(--text); }
+.big-number { font-size: 28px; font-weight: 600; font-family: var(--mono); letter-spacing: -0.02em; }
+.big-number-unit { font-size: 14px; font-weight: 400; color: var(--text-2); }
+.desig-section { border-top: 1px solid var(--border); padding-top: 24px; margin-bottom: 24px; }
+.desig-breakdown { display: flex; flex-direction: column; gap: 8px; }
+.desig-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.desig-category { flex: 1; font-size: 13px; color: var(--text-2); }
+.desig-hours { font-family: var(--mono); font-size: 12px; color: var(--text); }
+.edit-actions { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 24px; }
+.record-meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-3); font-family: var(--mono); margin-top: 8px; }
+
+/* ── Shared ── */
+.spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--indigo); border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-state { text-align: center; padding: 80px; color: var(--text-2); font-size: 13px; }
+
+
+/* ── Demo-only additions ── */
+.demo-banner { background: var(--indigo-lo); border-bottom: 1px solid #312e81; color: #a5b4fc; font-size: 12px; padding: 8px 20px; text-align: center; }
+.demo-banner a { color: #c7d2fe; }
+.app-shell { display: flex; flex-direction: column; min-height: 100vh; }
+.app-layout { flex: 1; }
+.sidebar { height: calc(100vh - 34px); top: 34px; }
+.nav-item { cursor: pointer; }
+.upload-list { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+.upload-item { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.upload-item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-item .st { flex-shrink: 0; font-family: var(--mono); font-size: 12px; }
+.header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+@media (max-width: 800px) {
+  .app-layout { flex-direction: column; }
+  .sidebar { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; padding: 12px 0; }
+  .sidebar-logo { display: none; }
+  .nav-item { border-left: none; border-bottom: 2px solid transparent; padding: 8px 14px; }
+  .nav-item.active { border-bottom-color: var(--indigo); }
+  .page { padding: 24px 16px; }
+  .review-layout { grid-template-columns: 1fr; height: auto; }
+  .review-left { max-height: 260px; border-right: none; border-bottom: 1px solid var(--border); }
+  .field-row-2 { grid-template-columns: 1fr; }
+  .table-wrap { overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="demo-banner">Interactive demo &middot; sample data only &middot; files you drop never leave your browser &middot; <a href="https://github.com/charles-tichacek-ip/cpe-parser" target="_blank" rel="noopener">Source on GitHub</a></div>
+  <div class="app-layout">
+    <nav class="sidebar" id="nav"></nav>
+    <main class="main-content" id="main"></main>
+  </div>
+</div>
+
+<script>
+const DESIGNATIONS = ['CIA', 'CISA', 'CPA', 'CITP', 'BABL'];
+const DELIVERY_METHODS = ['Live Webinar', 'On-Demand / Self-Study', 'In-Person', 'Conference', 'University Course', 'Other'];
+const TARGETS = {
+  CIA:  { annual: 40, cycle: 'Annual · 40 hrs' },
+  CISA: { annual: 20, cycle: 'Annual · 20 hrs min · 120 hrs per 3-yr cycle' },
+  CPA:  { annual: 20, verifiable: 10, cycle: 'Annual · 20 hrs (10 verifiable)' },
+  CITP: { annual: 20, cycle: 'Annual · 20 hrs' },
+  BABL: { annual: 20, cycle: 'Annual · 20 hrs' },
+};
+const CURRENT_YEAR = 2026;
+const CISA_CYCLE = { start: 2026, end: 2028, target: 120 };
+
+let nextId = 100;
+const rec = (date, title, provider, hours, method, desigs, extra = {}) => ({
+  id: nextId++, completion_date: date, course_title: title, provider, credit_hours: hours,
+  delivery_method: method, designations: desigs, is_verifiable: true, is_ethics: false, notes: '', ...extra,
+});
+
+let records = [
+  rec('2024-02-14', 'Risk-Based Internal Audit Planning', 'Northgate Audit Institute', 4, 'Live Webinar', ['CIA', 'CISA', 'CPA']),
+  rec('2024-04-09', 'Ethics in Professional Practice', 'Harborview Professional Education', 2, 'On-Demand / Self-Study', ['CIA', 'CPA'], { is_ethics: true }),
+  rec('2024-06-20', 'Cloud Security Controls Deep Dive', 'Summit Cyber Training', 8, 'Live Webinar', ['CISA', 'CITP', 'CPA']),
+  rec('2024-09-12', 'Data Analytics for Auditors', 'Lakeshore University Extension', 12, 'University Course', ['CIA', 'CPA', 'CITP']),
+  rec('2024-11-05', 'IT General Controls Refresher', 'Northgate Audit Institute', 6, 'On-Demand / Self-Study', ['CISA', 'CIA', 'CPA']),
+  rec('2025-01-22', 'SOC 2 Reporting Update', 'Brightline CPE', 3, 'Live Webinar', ['CPA', 'CISA']),
+  rec('2025-03-18', 'AI Governance and Risk Fundamentals', 'Meridian AI Assurance', 6, 'Live Webinar', ['CISA', 'CIA', 'CPA', 'CITP', 'BABL']),
+  rec('2025-05-15', 'Annual Audit Conference, Days 1-2', 'Chapter Events Society', 16, 'Conference', ['CIA', 'CISA', 'CPA', 'CITP']),
+  rec('2025-08-07', 'Auditing Algorithmic Bias', 'Meridian AI Assurance', 4, 'Live Webinar', ['BABL', 'CIA', 'CISA']),
+  rec('2025-10-28', 'Code of Conduct and Fraud Ethics', 'Harborview Professional Education', 2, 'On-Demand / Self-Study', ['CIA', 'CPA'], { is_ethics: true }),
+  rec('2026-02-11', 'Zero Trust Architecture for Auditors', 'Summit Cyber Training', 5, 'Live Webinar', ['CISA', 'CITP', 'CPA']),
+  rec('2026-04-16', 'Third-Party Risk Management', 'Brightline CPE', 4, 'On-Demand / Self-Study', ['CIA', 'CISA', 'CPA']),
+  rec('2026-06-03', 'Continuous Auditing with Python', 'Lakeshore University Extension', 10, 'University Course', ['CIA', 'CITP', 'CPA']),
+];
+
+const stg = (filename, confidence, data, extra = {}) => ({
+  id: 's' + nextId++, filename, confidence, status: 'pending', is_duplicate: false, low_conf_fields: [],
+  parsed: { notes: '', is_ethics: false, ...data }, ...extra,
+});
+
+let staging = [
+  stg('2026-07_Meridian_Generative-AI-Controls-Workshop.pdf', 0.93,
+    { course_title: 'Generative AI Controls Workshop', provider: 'Meridian AI Assurance', completion_date: '2026-07-09', credit_hours: 6, delivery_method: 'Conference', designations: ['CISA', 'CIA', 'BABL', 'CPA'] }),
+  stg('privacy-impact-assessments.pdf', 0.88,
+    { course_title: 'Privacy Impact Assessments', provider: 'Brightline CPE', completion_date: '2026-08-13', credit_hours: 3, delivery_method: 'Live Webinar', designations: ['CISA', 'CPA'] }),
+  stg('fraud-risk-cert.pdf', 0.91,
+    { course_title: 'Fraud Risk Assessment Essentials', provider: 'Northgate Audit Institute', completion_date: '2025-12-04', credit_hours: 4, delivery_method: 'On-Demand / Self-Study', designations: ['CIA', 'CPA'], is_ethics: true }),
+  stg('scan0042.pdf', 0.58,
+    { course_title: 'Seminar Certificate', provider: '', completion_date: '', credit_hours: 2, delivery_method: 'In-Person', designations: ['CIA', 'CISA', 'CPA', 'CITP'], notes: 'Scanned document; provider and date are not legible.' },
+    { low_conf_fields: ['provider', 'completion_date', 'credit_hours'] }),
+  stg('cloud-security-deep-dive-copy.pdf', 0.95,
+    { course_title: 'Cloud Security Controls Deep Dive', provider: 'Summit Cyber Training', completion_date: '2024-06-20', credit_hours: 8, delivery_method: 'Live Webinar', designations: ['CISA', 'CITP', 'CPA'] },
+    { is_duplicate: true, duplicate_title: 'Cloud Security Controls Deep Dive' }),
+];
+
+let page = (location.hash || '#upload').slice(1);
+let selectedId = staging[0].id;
+let edits = { ...staging[0].parsed };
+let actionMsg = '';
+let bulkYear = '';
+let bulkMsg = '';
+let uploadItems = [];
+let uploading = false;
+let filters = { desig: '', year: '', ver: '' };
+let selectedRecords = new Set();
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const yearOf = d => (d ? Number(d.slice(0, 4)) : null);
+
+function go(p) { page = p; location.hash = p; render(); }
+window.addEventListener('hashchange', () => { page = location.hash.slice(1) || 'upload'; render(); });
+
+function renderNav() {
+  const items = [['upload', '⬆', 'Upload'], ['review', '◎', 'Review'], ['records', '▤', 'Records'], ['reporting', '◈', 'Reporting']];
+  document.getElementById('nav').innerHTML = `
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-mark">CPE Parser</div>
+      <div class="sidebar-logo-name">Certificate Log</div>
+      <div class="sidebar-logo-tagline">Parse · Process · Prioritize</div>
+    </div>` + items.map(([id, icon, label]) =>
+      `<a class="nav-item ${page === id ? 'active' : ''}" onclick="go('${id}')"><span class="nav-icon">${icon}</span> ${label}</a>`).join('');
+}
+
+/* ── Upload ── */
+function renderUpload() {
+  const done = uploadItems.filter(i => i.status === 'Done').length;
+  return `<div class="page">
+    <div class="page-header">
+      <span class="eyebrow">CPE Parser</span>
+      <h1>Upload Certificates</h1>
+      <p class="sub">Drop one or more PDFs, or a ZIP of certificates. Each file is parsed, deduplicated, and staged for your review.</p>
+    </div>
+    <div class="dropzone ${uploading ? 'loading' : ''}" id="drop">
+      <input id="file" type="file" accept=".pdf,.zip" multiple style="display:none">
+      ${uploading ? `<div class="spinner"></div><p class="drop-label">Parsing ${Math.min(done + 1, uploadItems.length)} of ${uploadItems.length}…</p><p class="drop-hint">Demo mode: results are simulated, nothing is uploaded</p>`
+        : `<div class="drop-icon">⬆</div><p class="drop-label">Drop PDFs or a ZIP here</p><p class="drop-hint">or click to browse. In this demo, files stay in your browser and the parse is simulated.</p>`}
+    </div>
+    ${uploadItems.length ? `<div class="upload-list">${uploadItems.map(i =>
+      `<div class="upload-item"><span class="name">${esc(i.name)}</span><span class="st" style="color:${i.status === 'Done' ? 'var(--green)' : 'var(--text)'}">${i.status}</span></div>`).join('')}</div>` : ''}
+    <div class="upload-notes">
+      <div class="note-item"><span class="note-dot"></span><span>Duplicate certificates are flagged automatically. Nothing is committed without your approval</span></div>
+      <div class="note-item"><span class="note-dot"></span><span>ZIP files are unzipped and each PDF is parsed individually</span></div>
+      <div class="note-item"><span class="note-dot"></span><span>Low-confidence fields are highlighted in the review screen</span></div>
+    </div>
+  </div>`;
+}
+
+function hash(str) { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h; }
+
+function fakeParse(name) {
+  const h = hash(name);
+  const base = name.replace(/\.(pdf|zip)$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const title = base ? base.charAt(0).toUpperCase() + base.slice(1) : 'Course Certificate';
+  const providers = ['Northgate Audit Institute', 'Brightline CPE', 'Summit Cyber Training', 'Meridian AI Assurance', 'Harborview Professional Education'];
+  const methods = DELIVERY_METHODS.slice(0, 5);
+  const month = String(1 + (h % 12)).padStart(2, '0');
+  const year = 2024 + (h % 3);
+  const count = 2 + (h % 3);
+  const designations = [...DESIGNATIONS].sort((a, b) => hash(a + name) - hash(b + name)).slice(0, count);
+  const low = h % 5 === 0;
+  return stg(name, low ? 0.62 : 0.8 + (h % 17) / 100, {
+    course_title: title, provider: low ? '' : providers[h % providers.length],
+    completion_date: `${year}-${month}-${String(1 + (h % 27)).padStart(2, '0')}`,
+    credit_hours: 1 + (h % 8), delivery_method: methods[h % methods.length], designations,
+  }, { low_conf_fields: low ? ['provider'] : [] });
+}
+
+function handleFiles(list) {
+  const files = Array.from(list).filter(f => /\.(pdf|zip)$/i.test(f.name));
+  if (!files.length || uploading) return;
+  uploading = true;
+  uploadItems = files.map(f => ({ name: f.name, status: 'Queued' }));
+  render();
+  let i = 0;
+  const step = () => {
+    if (i > 0) uploadItems[i - 1].status = 'Done';
+    if (i >= files.length) {
+      uploading = false;
+      const fresh = files.map(f => fakeParse(f.name));
+      staging = [...fresh, ...staging];
+      selectRow(fresh[0].id);
+      go('review');
+      uploadItems = [];
+      return;
+    }
+    uploadItems[i].status = 'Parsing…';
+    i++;
+    render();
+    setTimeout(step, 700);
+  };
+  step();
+}
+
+/* ── Review ── */
+const selected = () => staging.find(r => r.id === selectedId) || null;
+
+function selectRow(id) {
+  selectedId = id;
+  const r = selected();
+  edits = r ? JSON.parse(JSON.stringify(r.parsed)) : {};
+  actionMsg = '';
+}
+
+function setEdit(k, v) { edits[k] = v; }
+function toggleDesig(d) {
+  const cur = edits.designations || [];
+  edits.designations = cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d];
+  render();
+}
+
+function advance(fromId) {
+  const next = staging.find(r => r.id !== fromId && r.status === 'pending');
+  if (next) { selectedId = next.id; edits = JSON.parse(JSON.stringify(next.parsed)); }
+}
+
+function acceptRow(row, data) {
+  row.status = 'accepted';
+  records.push({
+    id: nextId++, completion_date: data.completion_date || '', course_title: data.course_title, provider: data.provider,
+    credit_hours: Number(data.credit_hours) || 0, delivery_method: data.delivery_method, designations: data.designations || [],
+    is_verifiable: true, is_ethics: !!data.is_ethics, notes: data.notes || '',
+  });
+}
+
+function accept() {
+  const r = selected();
+  if (!r || r.is_duplicate || r.status !== 'pending') return;
+  acceptRow(r, edits);
+  advance(r.id);
+  actionMsg = 'Accepted ✓';
+  render();
+}
+function reject() {
+  const r = selected();
+  if (!r) return;
+  r.status = 'rejected';
+  advance(r.id);
+  actionMsg = 'Rejected';
+  render();
+}
+function acceptAll() {
+  const y = bulkYear;
+  if (!confirm(`Accept all pending${y ? ' ' + y : ''} records? (duplicates are skipped)`)) return;
+  let n = 0;
+  staging.filter(r => r.status === 'pending' && !r.is_duplicate && (!y || String(yearOf(r.parsed.completion_date)) === y))
+    .forEach(r => { acceptRow(r, r.parsed); n++; });
+  bulkMsg = `Accepted ${n}`;
+  const next = staging.find(r => r.status === 'pending');
+  if (next) selectRow(next.id);
+  render();
+}
+
+function field(label, inner, low) {
+  return `<div class="field-wrap ${low ? 'low-conf' : ''}"><label class="field-label">${label}${low ? '<span class="low-conf-dot" title="Low confidence">⚠</span>' : ''}</label>${inner}</div>`;
+}
+
+function renderReview() {
+  const pending = staging.filter(r => r.status === 'pending');
+  const done = staging.filter(r => r.status !== 'pending');
+  const s = selected();
+  const years = [...new Set(pending.map(r => r.parsed.completion_date?.slice(0, 4)).filter(Boolean))].sort();
+
+  const row = (r, isDone) => `
+    <div class="list-row ${isDone ? 'done' : ''} ${selectedId === r.id ? 'active' : ''}" onclick="selectRow('${r.id}');render()">
+      <div class="list-row-date ${isDone ? 'muted' : ''}">${r.parsed.completion_date ? esc(r.parsed.completion_date.slice(0, 7)) : '<span class="muted">undated</span>'}</div>
+      <div class="list-row-title ${isDone ? 'muted' : ''}">${esc(r.parsed.course_title || r.filename)}</div>
+      <div class="list-row-meta">${isDone ? `<span class="${r.status === 'accepted' ? 'status-accepted' : 'status-rejected'}">${r.status}</span>`
+        : `${esc((r.parsed.designations || []).join(' · '))}${r.is_duplicate ? '<span class="dup-badge">DUP</span>' : ''}${r.confidence < 0.7 ? '<span class="low-badge">LOW</span>' : ''}`}</div>
+    </div>`;
+
+  let right;
+  if (s) {
+    const lc = f => (s.low_conf_fields || []).includes(f);
+    const pct = Math.round(s.confidence * 100);
+    const color = s.confidence >= 0.85 ? '#22c55e' : s.confidence >= 0.7 ? '#f59e0b' : '#ef4444';
+    const ds = edits.designations || [];
+    right = `<div class="review-right">
+      <div class="detail-header"><div>
+        <div class="detail-filename">${esc(s.filename)}</div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:4px">
+          <span style="color:${color};font-family:monospace;font-size:12px">${pct}% confidence</span>
+          ${s.is_duplicate ? `<span class="dup-banner">Duplicate of "${esc(s.duplicate_title)}", accept disabled</span>` : ''}
+        </div></div></div>
+      <div class="detail-fields">
+        ${field('Course Title', `<input class="field-input" value="${esc(edits.course_title)}" oninput="setEdit('course_title',this.value)">`, lc('course_title'))}
+        <div class="field-row-2">
+          ${field('Provider', `<input class="field-input" value="${esc(edits.provider)}" oninput="setEdit('provider',this.value)">`, lc('provider'))}
+          ${field('Completion Date', `<input class="field-input" type="date" value="${esc(edits.completion_date)}" oninput="setEdit('completion_date',this.value)">`, lc('completion_date'))}
+        </div>
+        <div class="field-row-2">
+          ${field('Credit Hours', `<input class="field-input" type="number" step="0.5" value="${esc(edits.credit_hours)}" oninput="setEdit('credit_hours',this.value)">`, lc('credit_hours'))}
+          ${field('Delivery Method', `<select class="field-input" onchange="setEdit('delivery_method',this.value)"><option value="">Select…</option>${DELIVERY_METHODS.map(m => `<option ${m === edits.delivery_method ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
+        </div>
+        ${field('Applies To', `<div class="check-group">${DESIGNATIONS.map(d => `<label class="check-chip ${ds.includes(d) ? 'active' : ''}" onclick="event.preventDefault();toggleDesig('${d}')">${d}</label>`).join('')}</div>`, lc('designations'))}
+        ${ds.some(d => d === 'CIA' || d === 'CPA') ? field('Ethics Hours', `<label class="toggle"><input type="checkbox" ${edits.is_ethics ? 'checked' : ''} onchange="setEdit('is_ethics',this.checked)"><span>Counts as ethics hours (CIA + CPA)</span></label>`) : ''}
+        ${field('Notes', `<textarea class="field-input" rows="2" oninput="setEdit('notes',this.value)">${esc(edits.notes)}</textarea>`)}
+      </div>
+      <div class="detail-actions">
+        ${actionMsg ? `<span class="action-msg">${actionMsg}</span>` : ''}
+        <button class="btn-reject" onclick="reject()" ${s.status !== 'pending' ? 'disabled' : ''}>Reject</button>
+        <button class="btn-accept" onclick="accept()" ${s.is_duplicate || s.status !== 'pending' ? 'disabled' : ''}>Accept →</button>
+      </div></div>`;
+  } else {
+    right = `<div class="review-right empty-right"><p class="muted">Select a record to review</p></div>`;
+  }
+
+  return `<div class="page review-page">
+    <div class="review-header">
+      <div><span class="eyebrow">Review</span><h1>Staged Records <span class="count-badge">${pending.length} pending</span></h1></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        ${bulkMsg ? `<span style="font-size:12px;color:var(--green);font-family:var(--mono)">${bulkMsg}</span>` : ''}
+        <select class="filter-select" onchange="bulkYear=this.value">
+          <option value="">All years</option>${years.map(y => `<option ${y === bulkYear ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+        <button class="btn-ghost" onclick="acceptAll()">Accept All ${bulkYear}</button>
+        <button class="btn-ghost" onclick="go('records')">View Records →</button>
+      </div>
+    </div>
+    <div class="review-layout">
+      <div class="review-left">
+        ${!pending.length && !done.length ? `<div class="empty-state">No staged records. <button class="link-btn" onclick="go('upload')">Upload certificates</button></div>` : ''}
+        ${pending.length ? `<div class="list-section"><div class="list-section-label">Pending — ${pending.length}</div>${pending.map(r => row(r, false)).join('')}</div>` : ''}
+        ${done.length ? `<div class="list-section"><div class="list-section-label muted">Processed — ${done.length}</div>${done.map(r => row(r, true)).join('')}</div>` : ''}
+      </div>
+      ${right}
+    </div>
+  </div>`;
+}
+
+/* ── Records ── */
+function filteredRecords() {
+  return records.filter(r =>
+    (!filters.desig || r.designations.includes(filters.desig)) &&
+    (!filters.year || String(yearOf(r.completion_date)) === filters.year) &&
+    (!filters.ver || (filters.ver === 'yes') === r.is_verifiable))
+    .sort((a, b) => (b.completion_date || '').localeCompare(a.completion_date || ''));
+}
+
+function toggleRec(id) { selectedRecords.has(id) ? selectedRecords.delete(id) : selectedRecords.add(id); render(); }
+function toggleAllRecs() {
+  const f = filteredRecords();
+  if (selectedRecords.size === f.length) selectedRecords.clear(); else f.forEach(r => selectedRecords.add(r.id));
+  render();
+}
+
+function exportCSV() {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = ['Date,Provider,Course,Hours,Method,Designations,Verifiable,Notes',
+    ...filteredRecords().map(r => [r.completion_date, r.provider, r.course_title, r.credit_hours, r.delivery_method, r.designations.join('|'), r.is_verifiable ? 'Yes' : 'No', r.notes].map(q).join(','))];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+  a.download = 'cpe-records-demo.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function fmtMonth(d) {
+  if (!d) return '<span class="muted">—</span>';
+  return new Date(d + 'T00:00:00').toLocaleDateString('en-CA', { year: 'numeric', month: 'short' });
+}
+
+function renderRecords() {
+  const f = filteredRecords();
+  const years = [...new Set(records.map(r => yearOf(r.completion_date)).filter(Boolean))].sort((a, b) => b - a);
+  const total = f.reduce((s, r) => s + Number(r.credit_hours || 0), 0);
+  const ver = f.filter(r => r.is_verifiable).reduce((s, r) => s + Number(r.credit_hours || 0), 0);
+  return `<div class="page">
+    <div class="page-header header-row">
+      <div><span class="eyebrow">Records</span><h1>CPE Log <span class="count-badge">${records.length} total</span></h1></div>
+      <div class="header-actions">
+        <button class="btn-ghost" onclick="exportCSV()">Export CSV</button>
+        <button class="btn-primary small ${selectedRecords.size ? '' : 'disabled'}" ${selectedRecords.size ? '' : 'disabled'} onclick="alert('ZIP download of the original PDFs is available in the full app. This demo has no stored files.')">Download ZIP (${selectedRecords.size})</button>
+      </div>
+    </div>
+    <div class="filter-bar">
+      <select class="filter-select" onchange="filters.desig=this.value;render()"><option value="">All designations</option>${DESIGNATIONS.map(d => `<option ${d === filters.desig ? 'selected' : ''}>${d}</option>`).join('')}</select>
+      <select class="filter-select" onchange="filters.year=this.value;render()"><option value="">All years</option>${years.map(y => `<option ${String(y) === filters.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
+      <select class="filter-select" onchange="filters.ver=this.value;render()">
+        <option value="">Verifiable &amp; non</option><option value="yes" ${filters.ver === 'yes' ? 'selected' : ''}>Verifiable only</option><option value="no" ${filters.ver === 'no' ? 'selected' : ''}>Non-verifiable only</option>
+      </select>
+      <span class="filter-count">${f.length} shown</span>
+    </div>
+    <div class="table-wrap"><table class="records-table">
+      <thead><tr><th class="check-col"><input type="checkbox" ${f.length && selectedRecords.size === f.length ? 'checked' : ''} onchange="toggleAllRecs()"></th><th>Date</th><th>Course</th><th>Provider</th><th>Hours</th><th>Designations</th><th>Verifiable</th></tr></thead>
+      <tbody>${f.length ? f.map(r => `<tr class="${selectedRecords.has(r.id) ? 'row-selected' : ''}">
+        <td class="check-col"><input type="checkbox" ${selectedRecords.has(r.id) ? 'checked' : ''} onchange="toggleRec(${r.id})"></td>
+        <td class="date-cell">${fmtMonth(r.completion_date)}</td>
+        <td class="title-cell">${esc(r.course_title)}</td>
+        <td class="provider-cell">${esc(r.provider)}</td>
+        <td class="hours-cell">${esc(r.credit_hours)}</td>
+        <td><div class="desig-chips">${r.designations.map(d => `<span class="desig-chip">${d}</span>`).join('')}</div></td>
+        <td><span class="${r.is_verifiable ? 'ver-yes' : 'ver-no'}">${r.is_verifiable ? 'Yes' : 'No'}</span></td>
+      </tr>`).join('') : `<tr><td colspan="7" class="empty-row">No records match your filters</td></tr>`}</tbody>
+    </table></div>
+    ${f.length ? `<div class="totals-bar"><span>${total.toFixed(1)} total hours</span><span class="sep">·</span><span>${ver.toFixed(1)} verifiable</span></div>` : ''}
+  </div>`;
+}
+
+/* ── Reporting ── */
+let reportYear = CURRENT_YEAR;
+
+function summaryFor(desig, year) {
+  const rs = records.filter(r => r.designations.includes(desig) && yearOf(r.completion_date) === year);
+  if (!rs.length) return null;
+  return {
+    total: rs.reduce((s, r) => s + Number(r.credit_hours || 0), 0),
+    verifiable: rs.filter(r => r.is_verifiable).reduce((s, r) => s + Number(r.credit_hours || 0), 0),
+    courses: rs.length,
+  };
+}
+
+const bar = (value, target, color) => `<div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, value / target * 100)}%;background:${color}"></div></div>`;
+
+function renderReporting() {
+  const desigs = DESIGNATIONS.filter(d => records.some(r => r.designations.includes(d)));
+  const years = [CURRENT_YEAR, CURRENT_YEAR - 1, CURRENT_YEAR - 2];
+  const cycleHours = records.filter(r => r.designations.includes('CISA') && yearOf(r.completion_date) >= CISA_CYCLE.start && yearOf(r.completion_date) <= CISA_CYCLE.end)
+    .reduce((s, r) => s + Number(r.credit_hours || 0), 0);
+
+  const cards = desigs.map(d => {
+    const row = summaryFor(d, reportYear), t = TARGETS[d];
+    const total = row?.total ?? 0, ver = row?.verifiable ?? 0;
+    const totalMet = total >= t.annual, verMet = !t.verifiable || ver >= t.verifiable, onTrack = totalMet && verMet;
+    const dot = !row ? '#334155' : onTrack ? '#22c55e' : '#f59e0b';
+    return `<div class="compliance-card">
+      <div class="card-top"><div class="desig-name">${d}</div>${reportYear === CURRENT_YEAR ? `<div class="status-dot" style="background:${dot}"></div>` : ''}</div>
+      <div class="card-cycle">${t.cycle}</div>
+      <div class="metric-row"><span class="metric-label">Total hours</span><span class="metric-value">${total.toFixed(1)} / ${t.annual}</span></div>
+      ${bar(total, t.annual, totalMet ? '#22c55e' : '#6366f1')}
+      ${t.verifiable ? `<div class="metric-row" style="margin-top:8px"><span class="metric-label">Verifiable</span><span class="metric-value">${ver.toFixed(1)} / ${t.verifiable}</span></div>${bar(ver, t.verifiable, verMet ? '#22c55e' : '#f59e0b')}` : ''}
+      <div class="card-footer">${row?.courses ?? 0} course${(row?.courses ?? 0) !== 1 ? 's' : ''} logged</div>
+    </div>`;
+  }).join('');
+
+  const yoy = years.map(y => {
+    const cells = desigs.map(d => {
+      const h = summaryFor(d, y)?.total ?? 0;
+      return `<td class="${h >= TARGETS[d].annual ? 'met' : h > 0 ? 'partial' : 'empty'}">${h > 0 ? h.toFixed(1) + ' hrs' : '—'}</td>`;
+    }).join('');
+    const uniq = records.filter(r => yearOf(r.completion_date) === y).reduce((s, r) => s + Number(r.credit_hours || 0), 0);
+    return `<tr><td class="year-cell">${y}${y === CURRENT_YEAR ? '<span class="current-tag">current</span>' : ''}</td>${cells}<td>${uniq > 0 ? uniq.toFixed(1) + ' hrs' : '—'}</td></tr>`;
+  }).join('');
+
+  return `<div class="page">
+    <div class="page-header"><span class="eyebrow">Reporting</span><h1>CPE Compliance</h1>
+      <p class="sub">Hours by designation and year. Accept records in Review and watch these numbers update.</p></div>
+    <div class="year-tabs">${years.map(y => `<button class="year-tab ${reportYear === y ? 'active' : ''}" onclick="reportYear=${y};render()">${y}${y === CURRENT_YEAR ? ' ·' : ''}</button>`).join('')}</div>
+    <div class="compliance-grid">${cards}</div>
+    <div class="compliance-card" style="margin-bottom:32px;max-width:400px">
+      <div class="card-top"><div class="desig-name">CISA 3-Year Cycle</div><div class="status-dot" style="background:${cycleHours >= CISA_CYCLE.target ? '#22c55e' : '#f59e0b'}"></div></div>
+      <div class="card-cycle">${CISA_CYCLE.start}–${CISA_CYCLE.end} · ${CISA_CYCLE.target} hr target</div>
+      <div class="metric-row"><span class="metric-label">Cycle hours</span><span class="metric-value">${cycleHours.toFixed(1)} / ${CISA_CYCLE.target}</span></div>
+      ${bar(cycleHours, CISA_CYCLE.target, cycleHours >= CISA_CYCLE.target ? '#22c55e' : '#6366f1')}
+      <div class="card-footer">${Math.max(0, CISA_CYCLE.target - cycleHours).toFixed(1)} hrs remaining in cycle</div>
+    </div>
+    <div class="yoy-section"><h2 class="section-title">Year-over-Year</h2>
+      <div class="table-wrap"><table class="cpe-table"><thead><tr><th>Year</th>${desigs.map(d => `<th>${d}</th>`).join('')}<th>Total</th></tr></thead><tbody>${yoy}</tbody></table></div>
+    </div>
+  </div>`;
+}
+
+/* ── Render ── */
+function render() {
+  if (!['upload', 'review', 'records', 'reporting'].includes(page)) page = 'upload';
+  renderNav();
+  const main = document.getElementById('main');
+  main.innerHTML = { upload: renderUpload, review: renderReview, records: renderRecords, reporting: renderReporting }[page]();
+  if (page === 'upload') {
+    const drop = document.getElementById('drop'), input = document.getElementById('file');
+    drop.onclick = () => !uploading && input.click();
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('dragging'); };
+    drop.ondragleave = () => drop.classList.remove('dragging');
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('dragging'); handleFiles(e.dataTransfer.files); };
+    input.onchange = () => { handleFiles(input.files); input.value = ''; };
+  }
+}
+render();
+</script>
+</body>
+</html>

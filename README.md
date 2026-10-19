@@ -8,6 +8,8 @@ Drop a PDF (or a ZIP of 50). Claude extracts and classifies every record against
 
 Built to solve a real problem: CPE tracking for multi-designation professionals (CIA, CISA, CPA Ontario, CITP) whose legacy trackers export PDFs, not data.
 
+**[Live demo](https://charles-tichacek-ip.github.io/cpe-parser/)** — a self-contained version with sample data. Accept staged records and watch the reporting update, or drop in your own PDFs to see a simulated parse. Nothing is uploaded; the demo has no backend.
+
 ---
 
 ## The Pattern
