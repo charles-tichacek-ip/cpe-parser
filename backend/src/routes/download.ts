@@ -1,7 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { query } from '../lib/db.js';
 import { getSignedDownloadUrl } from '../lib/storage.js';
-import { basicAuth } from '../middleware/auth.js';
 import archiver from 'archiver';
 
 // Build folder path inside ZIP:
@@ -22,7 +21,6 @@ function buildZipPath(record: any): string {
 }
 
 export async function downloadRoutes(app: FastifyInstance) {
-  app.addHook('preHandler', basicAuth);
 
   // POST /records/download — ZIP selected certificates with folder structure
   app.post<{ Body: { ids: string[] } }>('/records/download', async (request, reply) => {

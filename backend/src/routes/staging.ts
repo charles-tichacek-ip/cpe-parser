@@ -1,10 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { query, queryOne } from '../lib/db.js';
 import { getSignedDownloadUrl } from '../lib/storage.js';
-import { basicAuth } from '../middleware/auth.js';
 
 export async function stagingRoutes(app: FastifyInstance) {
-  app.addHook('preHandler', basicAuth);
 
   // GET /staging — all pending rows
   app.get('/staging', async (_request, reply) => {
@@ -180,7 +178,7 @@ export async function stagingRoutes(app: FastifyInstance) {
     return reply.send({ accepted });
   });
 
-  // GET /staging/:id/certificate — redirect to signed PDF URL
+  // GET /staging/:id/certificate — signed PDF URL as JSON
   app.get<{ Params: { id: string } }>('/staging/:id/certificate', async (request, reply) => {
     const row = await queryOne<{ certificate_url: string }>(
       'SELECT certificate_url FROM cpe_staging WHERE id = $1',
@@ -188,6 +186,6 @@ export async function stagingRoutes(app: FastifyInstance) {
     );
     if (!row?.certificate_url) return reply.code(404).send({ error: 'Not found' });
     const url = await getSignedDownloadUrl(row.certificate_url);
-    return reply.redirect(url);
+    return { url };
   });
 }

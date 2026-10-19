@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../lib/api';
+import { api, apiFetch } from '../lib/api';
 
 const DESIGNATIONS = ['CIA', 'CISA', 'CPA', 'CITP', 'BABL'];
 const CURRENT_YEAR = new Date().getFullYear();
@@ -57,7 +57,7 @@ export default function RecordsPage() {
     setDownloading(true);
     try {
       const ids = [...selected];
-      const res = await fetch('/api/records/download', {
+      const res = await apiFetch('/records/download', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids }),

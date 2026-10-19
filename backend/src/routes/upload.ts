@@ -6,7 +6,6 @@ import { Readable } from 'stream';
 import { query, queryOne } from '../lib/db.js';
 import { uploadFile } from '../lib/storage.js';
 import { parseCPEText, type ParsedCPE } from '../services/parser.js';
-import { basicAuth } from '../middleware/auth.js';
 
 interface StagingResult {
   staging_id: string;
@@ -111,7 +110,6 @@ async function processPDFBuffer(
 }
 
 export async function uploadRoutes(app: FastifyInstance) {
-  app.addHook('preHandler', basicAuth);
 
   // POST /upload — accepts single PDF or ZIP of PDFs
   app.post('/upload', async (request, reply) => {

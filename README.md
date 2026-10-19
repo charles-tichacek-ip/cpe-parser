@@ -36,7 +36,7 @@ The hard part of "AI + database" isn't the database — it's the extraction laye
 - **Accept / Reject** — nothing writes to the main table without explicit approval
 - **Records** — filterable log with checkbox multi-select and ZIP download
 - **Reporting** — compliance dashboard by designation and year (CIA, CISA, CPA Ontario, CITP), plus CISA 3-year cycle tracking
-- **Auth** — password gate; the password is checked server-side and never bundled into the frontend. Repeated failures lock out the IP for 15 minutes
+- **Auth** — passkey sign-in via a shared auth service, with a per-app allowlist of user IDs. The app has no passwords or sessions of its own
 
 ### Supported Designations
 
@@ -54,7 +54,7 @@ The hard part of "AI + database" isn't the database — it's the extraction laye
 | Layer | Tech |
 |---|---|
 | Frontend | React + Vite + TypeScript |
-| Backend | Fastify + TypeScript |
+| Backend | Fastify 5 + TypeScript |
 | Database | PostgreSQL (Railway) |
 | Storage | Railway Storage Buckets (S3-compatible, no AWS account needed) |
 | AI | Claude Sonnet 5.5 (`claude-sonnet-5-5`) |
@@ -87,6 +87,8 @@ cd ../frontend && npm install
 
 **2. Configure environment**
 
+This app does not implement login. It trusts the session cookie issued by a separate passkey auth service and verifies it locally with that service's public key, using [`@ipcharles/auth-client`](https://github.com/charles-tichacek-ip/auth-client). To run it you need that service (or swap in your own auth in `backend/src/index.ts`), `AUTH_URL` pointing at it, and your user UUID in `ALLOWED_USER_IDS`. Being signed in is not enough; only listed users get in.
+
 Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`, then fill in the values.
 
 The `AWS_*` / `BUCKET_*` names are the S3-compatible credentials a Railway Storage Bucket provides. They are not AWS credentials. Never prefix secrets with `VITE_`; Vite bundles anything with that prefix into public client JS.
@@ -115,12 +117,12 @@ cd frontend && npm run dev
 4. Create two services from the monorepo:
    - `backend` — root directory `backend/`, start `npm start`
    - `frontend` — root directory `frontend/`, build `npm run build`, serves on port 8080
-5. Backend variables: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (e.g. `claude-sonnet-5-5`), `AUTH_USER`, `AUTH_PASS`, `FRONTEND_URL` (the frontend's public URL, used for CORS), `NODE_ENV=production`, and the bucket variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `BUCKET_NAME`, `BUCKET_ENDPOINT_URL`)
-6. Frontend variables: `VITE_API_URL` (the backend's public URL). This is the only one; nothing secret goes here
+5. Backend variables: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (e.g. `claude-sonnet-5-5`), `FRONTEND_URL` (the frontend's public URL, used for CORS and the origin check), `BASE_URL` (the backend's own public URL), `AUTH_URL` (the auth service, `https`), `ALLOWED_USER_IDS` (comma-separated user UUIDs), `NODE_ENV=production`, and the bucket variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `BUCKET_NAME`, `BUCKET_ENDPOINT_URL`)
+6. Frontend variables: `VITE_API_URL` (the backend's public URL) and `VITE_AUTH_URL` (the auth service's public URL). Both are public; nothing secret goes here
 7. Run `db/schema.sql` against Railway Postgres via the dashboard Query tab or the Railway CLI
 8. Optional: add custom domains to both services and set `FRONTEND_URL` / `VITE_API_URL` to match
 
-`AUTH_PASS` is checked by the backend. Use a long, random value.
+The frontend and backend must be sibling subdomains of the auth service's cookie domain so the session cookie reaches both. Node 22+ is required.
 
 If `CLAUDE_MODEL` is ever deprecated, the backend logs a warning and falls back to the newest Sonnet the API lists, so parsing keeps working until you update the variable.
 

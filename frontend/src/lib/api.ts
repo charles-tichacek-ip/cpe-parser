@@ -1,27 +1,32 @@
-const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api`;
-export const PASS_KEY = 'cpe_auth_pass';
-export async function openCertificate(type: 'record' | 'staging', id: string) {
-  const path = type === 'record' ? `/certificate/${id}` : `/staging/${id}/certificate`;
-  const res = await fetch(`${BASE}${path}`, { headers: authHeaders(), redirect: 'follow' });
-  if (!res.ok) throw new Error('Certificate not found');
-  // The signed S3 URL is the final URL after redirect
-  window.open(res.url, '_blank');
+import { loginUrl } from '@ipcharles/auth-client/react';
+
+export const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api`;
+
+// Identity is the shared auth.ipcharles.com cookie; the API enforces access, so a 401 just means "sign in".
+export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(`${BASE}${path}`, { ...init, credentials: 'include' }).then(res => {
+    if (res.status === 401) location.assign(loginUrl());
+    return res;
+  });
 }
 
-function authHeaders(): Record<string, string> {
-  const user = import.meta.env.VITE_AUTH_USER ?? 'admin';
-  const pass = sessionStorage.getItem(PASS_KEY) ?? '';
-  if (!pass) return {};
-  return {
-    Authorization: `Basic ${btoa(`${user}:${pass}`)}`,
-  };
+export async function openCertificate(type: 'record' | 'staging', id: string) {
+  const path = type === 'record' ? `/certificate/${id}` : `/staging/${id}/certificate`;
+  // Open the tab synchronously so the popup blocker allows it, then point it at the signed URL.
+  const tab = window.open('', '_blank');
+  try {
+    const res = await apiFetch(path);
+    if (!res.ok) throw new Error('Certificate not found');
+    const { url } = await res.json();
+    if (tab) tab.location.href = url; else window.open(url, '_blank');
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: { ...authHeaders(), ...init?.headers },
-  });
+  const res = await apiFetch(path, init);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error(err.error ?? 'Request failed');

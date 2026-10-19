@@ -9,6 +9,8 @@ const REQUIRED = [
   'ANTHROPIC_API_KEY',
   'CLAUDE_MODEL',
   'FRONTEND_URL',
+  'AUTH_URL',
+  'ALLOWED_USER_IDS',
   'AWS_ACCESS_KEY_ID',
   'AWS_SECRET_ACCESS_KEY',
   'BUCKET_NAME',
@@ -28,7 +30,7 @@ export async function runStartupChecks() {
   const errors: string[] = [];
 
   const missing = REQUIRED.filter(k => !process.env[k]);
-  if (process.env.NODE_ENV === 'production' && !process.env.AUTH_PASS) missing.push('AUTH_PASS');
+  if (process.env.NODE_ENV === 'production' && !process.env.BASE_URL) missing.push('BASE_URL');
   if (missing.length) {
     throw new Error(`Missing environment variables: ${missing.join(', ')}`);
   }
