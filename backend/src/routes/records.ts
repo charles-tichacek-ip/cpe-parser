@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { query, queryOne } from '../lib/db.js';
-import { getSignedDownloadUrl } from '../lib/storage.js';
+import { sendCertificate } from '../lib/certificate.js';
 
 export async function recordsRoutes(app: FastifyInstance) {
 
@@ -141,14 +141,13 @@ export async function recordsRoutes(app: FastifyInstance) {
     }
   );
 
-  // GET /certificate/:id — signed PDF URL as JSON
+  // GET /certificate/:id — the certificate PDF, streamed through the API
   app.get<{ Params: { id: string } }>('/certificate/:id', async (request, reply) => {
     const record = await queryOne<{ certificate_url: string }>(
       'SELECT certificate_url FROM cpe_records WHERE id = $1',
       [request.params.id]
     );
     if (!record?.certificate_url) return reply.code(404).send({ error: 'Not found' });
-    const url = await getSignedDownloadUrl(record.certificate_url);
-    return { url };
+    return sendCertificate(reply, record.certificate_url);
   });
 }

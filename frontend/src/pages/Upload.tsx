@@ -42,7 +42,17 @@ export default function UploadPage() {
       try {
         const result = await api.upload(files[i]);
         allResults.push(...result.results);
-        update(i, { status: 'done', message: `${result.count} record${result.count === 1 ? '' : 's'}` });
+        const errs = result.errors ?? [];
+        if (errs.length > 0) {
+          // Partial success (e.g. a ZIP where some PDFs failed): keep the good records, surface the rest.
+          failures++;
+          update(i, {
+            status: 'error',
+            message: `${result.count} staged, ${errs.length} failed — ${errs[0].filename}: ${errs[0].error}`,
+          });
+        } else {
+          update(i, { status: 'done', message: `${result.count} record${result.count === 1 ? '' : 's'}` });
+        }
       } catch (e: any) {
         failures++;
         update(i, { status: 'error', message: e.message ?? 'Upload failed' });
@@ -54,9 +64,9 @@ export default function UploadPage() {
     if (allResults.length > 0 && failures === 0) {
       navigate('/review', { state: { results: allResults } });
     } else if (allResults.length > 0) {
-      setError(`${failures} of ${files.length} files failed. Successfully parsed records are in the review queue.`);
+      setError(`${failures} of ${files.length} uploads had problems — see details above. Successfully parsed records are in the review queue.`);
     } else {
-      setError('No files could be parsed');
+      setError('No files could be parsed — see details above');
     }
   }
 

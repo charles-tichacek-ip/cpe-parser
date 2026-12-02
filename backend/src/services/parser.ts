@@ -65,7 +65,23 @@ CONFIDENCE:
 - 0.7–0.9: most fields clear, minor inference required
 - Below 0.7: significant fields missing or ambiguous — populate low_conf_fields`;
 
-async function callClaude(text: string): Promise<Response> {
+// Claude's PDF input limit is 32MB (and 100 pages); stay under it.
+const MAX_PDF_BYTES = 30 * 1024 * 1024;
+const MAX_TEXT_CHARS = 60_000;
+const REQUEST_TIMEOUT_MS = 120_000;
+
+function buildContent(text: string, pdf?: Buffer) {
+  if (pdf) {
+    // Scanned / image-only PDF: no text layer to extract, so let Claude read the pages directly.
+    return [
+      { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf.toString('base64') } },
+      { type: 'text', text: 'Parse this CPE document. It is a scanned or image-based PDF with no extractable text layer.' },
+    ];
+  }
+  return `Parse this CPE document:\n\n${text.slice(0, MAX_TEXT_CHARS)}`;
+}
+
+async function callClaude(content: unknown): Promise<Response> {
   return fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -75,31 +91,71 @@ async function callClaude(text: string): Promise<Response> {
     },
     body: JSON.stringify({
       model: getModel(),
-      max_tokens: 1000,
+      max_tokens: 2000,
       system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: `Parse this CPE document:\n\n${text}` }],
+      messages: [{ role: 'user', content }],
     }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 }
 
-export async function parseCPEText(text: string): Promise<ParsedCPE> {
-  let response = await callClaude(text);
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const strArray = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
+// Never trust the model to return every field: a missing confidence used to be stored as NULL and shown as 0%.
+function normalize(p: any): ParsedCPE {
+  const confidence = Number(p?.confidence);
+  const hours = p?.credit_hours === null || p?.credit_hours === undefined ? NaN : Number(p.credit_hours);
+  return {
+    provider: str(p?.provider),
+    course_title: str(p?.course_title),
+    completion_date: str(p?.completion_date),
+    credit_hours: Number.isFinite(hours) ? hours : null,
+    delivery_method: str(p?.delivery_method) || 'Other',
+    designations: strArray(p?.designations),
+    categories: p?.categories && typeof p.categories === 'object' && !Array.isArray(p.categories) ? p.categories : {},
+    is_verifiable: typeof p?.is_verifiable === 'boolean' ? p.is_verifiable : true,
+    notes: str(p?.notes),
+    confidence: Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 0,
+    low_conf_fields: strArray(p?.low_conf_fields),
+  };
+}
+
+/**
+ * Parse a certificate. Pass `pdf` (instead of relying on `text`) when the PDF has no extractable text.
+ */
+export async function parseCPEText(text: string, pdf?: Buffer): Promise<ParsedCPE> {
+  if (pdf && pdf.length > MAX_PDF_BYTES) {
+    throw new Error('PDF has no extractable text and is too large (over 30MB) to read as images');
+  }
+  const content = buildContent(text, pdf);
+
+  let response = await callClaude(content);
 
   if (response.status === 404) {
     await resolveModel();
-    response = await callClaude(text);
+    response = await callClaude(content);
   }
 
   if (!response.ok) {
-    throw new Error(`Claude API error: ${response.status}`);
+    const detail = (await response.text().catch(() => '')).slice(0, 300);
+    throw new Error(`Claude API error ${response.status}${detail ? `: ${detail}` : ''}`);
   }
 
   const data = await response.json() as any;
-  const raw = data.content?.find((b: any) => b.type === 'text')?.text ?? '';
+  if (data.stop_reason === 'max_tokens') {
+    throw new Error('Claude response was cut off before the JSON finished');
+  }
+  const raw: string = data.content?.find((b: any) => b.type === 'text')?.text ?? '';
 
+  // Tolerate code fences or stray prose around the JSON object.
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start === -1 || end <= start) {
+    throw new Error(`Claude returned no JSON (stop_reason: ${data.stop_reason ?? 'unknown'})`);
+  }
   try {
-    const clean = raw.replace(/```json|```/g, '').trim();
-    return JSON.parse(clean) as ParsedCPE;
+    return normalize(JSON.parse(raw.slice(start, end + 1)));
   } catch {
     throw new Error('Failed to parse Claude response as JSON');
   }

@@ -12,13 +12,15 @@ export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
 
 export async function openCertificate(type: 'record' | 'staging', id: string) {
   const path = type === 'record' ? `/certificate/${id}` : `/staging/${id}/certificate`;
-  // Open the tab synchronously so the popup blocker allows it, then point it at the signed URL.
+  // Open the tab synchronously so the popup blocker allows it. The PDF is streamed through our API
+  // (not a presigned bucket URL, which corporate TLS-inspection proxies can reject), then shown via a blob URL.
   const tab = window.open('', '_blank');
   try {
     const res = await apiFetch(path);
     if (!res.ok) throw new Error('Certificate not found');
-    const { url } = await res.json();
+    const url = URL.createObjectURL(await res.blob());
     if (tab) tab.location.href = url; else window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (e) {
     tab?.close();
     throw e;
@@ -29,7 +31,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await apiFetch(path, init);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(err.error ?? 'Request failed');
+    // Fastify's default 500 body is { error: 'Internal Server Error', message: <real cause> }; our own routes send only { error }.
+    throw new Error(err.message ?? err.error ?? 'Request failed');
   }
   return res.json();
 }
@@ -38,7 +41,7 @@ export const api = {
   upload: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    return request<{ results: any[]; count: number }>('/upload', {
+    return request<{ results: any[]; count: number; errors?: { filename: string; error: string }[] }>('/upload', {
       method: 'POST',
       body: fd,
     });

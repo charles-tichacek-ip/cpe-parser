@@ -16,6 +16,14 @@ interface StagingResult {
   duplicate_title?: string;
 }
 
+interface UploadError {
+  filename: string;
+  error: string;
+}
+
+// Fewer non-whitespace characters than this means the PDF is image-only (a scan) rather than text-based.
+const MIN_TEXT_CHARS = 40;
+
 // Rename on ingest: YYYY-MM_Provider_Title_Designations.pdf
 function buildFilename(parsed: ParsedCPE, originalExt = '.pdf'): string {
   const date = parsed.completion_date
@@ -55,14 +63,16 @@ async function processPDFBuffer(
   // 3. Extract text from PDF
   let rawText = '';
   try {
-    const parsed = await pdfParse(buffer);
-    rawText = parsed.text;
+    rawText = (await pdfParse(buffer)).text ?? '';
   } catch {
-    rawText = `[Could not extract text from ${originalFilename}]`;
+    rawText = '';
   }
 
-  // 4. Claude structured parse
-  const parsed = await parseCPEText(rawText);
+  // 4. Claude structured parse. Scanned PDFs have no text layer, so hand Claude the PDF itself
+  //    instead of an empty string (which used to come back as a blank record at 0% confidence).
+  const hasText = rawText.replace(/\s/g, '').length >= MIN_TEXT_CHARS;
+  if (!hasText) rawText = `[No extractable text in ${originalFilename}; parsed from the PDF image]`;
+  const parsed = await parseCPEText(rawText, hasText ? undefined : buffer);
 
   // 5. Build clean filename from parsed data
   const cleanFilename = buildFilename(parsed);
@@ -117,32 +127,50 @@ export async function uploadRoutes(app: FastifyInstance) {
     if (!data) return reply.code(400).send({ error: 'No file provided' });
 
     const filename = data.filename;
+    const lower = filename.toLowerCase();
     const buffer = await data.toBuffer();
     const results: StagingResult[] = [];
+    const errors: UploadError[] = [];
 
-    if (filename.endsWith('.zip')) {
+    // One bad PDF must not abort the whole request (earlier ZIP entries are already staged).
+    const stage = async (pdfBuffer: Buffer, name: string) => {
+      try {
+        results.push(await processPDFBuffer(pdfBuffer, name));
+      } catch (e: any) {
+        request.log.error({ err: e, filename: name }, 'failed to process certificate');
+        errors.push({ filename: name, error: e?.message ?? 'Unknown error' });
+      }
+    };
+
+    if (lower.endsWith('.zip')) {
       const stream = Readable.from(buffer);
       const zip = stream.pipe(unzipper.Parse({ forceStream: true }));
 
       for await (const entry of zip) {
         const entryFilename = (entry as any).path as string;
-        if (!entryFilename.endsWith('.pdf')) {
+        const base = entryFilename.split('/').pop() ?? entryFilename;
+        // Skip non-PDFs and macOS resource-fork junk (__MACOSX/._foo.pdf), which isn't a real PDF.
+        if (!entryFilename.toLowerCase().endsWith('.pdf') || entryFilename.startsWith('__MACOSX/') || base.startsWith('._')) {
           (entry as any).autodrain();
           continue;
         }
         const chunks: Buffer[] = [];
         for await (const chunk of entry as any) chunks.push(chunk);
-        const pdfBuffer = Buffer.concat(chunks);
-        const result = await processPDFBuffer(pdfBuffer, entryFilename);
-        results.push(result);
+        await stage(Buffer.concat(chunks), entryFilename);
       }
-    } else if (filename.endsWith('.pdf')) {
-      const result = await processPDFBuffer(buffer, filename);
-      results.push(result);
+    } else if (lower.endsWith('.pdf')) {
+      await stage(buffer, filename);
     } else {
       return reply.code(400).send({ error: 'Only PDF or ZIP files are accepted' });
     }
 
-    return reply.send({ results, count: results.length });
+    if (results.length === 0) {
+      const why = errors.length
+        ? `${errors[0].filename}: ${errors[0].error}`
+        : 'No PDFs found in the upload';
+      return reply.code(422).send({ error: why, errors });
+    }
+
+    return reply.send({ results, count: results.length, errors });
   });
 }
