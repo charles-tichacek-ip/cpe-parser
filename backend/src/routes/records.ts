@@ -52,7 +52,8 @@ export async function recordsRoutes(app: FastifyInstance) {
     }
     if (rows.length === 0) return reply.code(400).send({ error: 'Pick at least one designation' });
 
-    const creditHours = Math.max(...rows.map(r => r.hours));
+    // The record's headline hours are the lowest across designations (the figure that's safe for all of them).
+    const creditHours = Math.min(...rows.map(r => r.hours));
 
     // Record + designation rows succeed or fail together.
     const client = await db.connect();

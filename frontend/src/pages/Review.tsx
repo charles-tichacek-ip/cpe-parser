@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, openCertificate } from '../lib/api';
-import { ymd, isYmd } from '../lib/date';
+import { ymd, normalizeDate, DATE_ERROR } from '../lib/date';
 import { DESIGNATIONS, DELIVERY_METHODS } from '../lib/constants';
 
 function ConfBadge({ value }: { value: number }) {
@@ -60,10 +60,11 @@ export default function ReviewPage() {
 
   async function handleAccept() {
     if (!selected || selected.is_duplicate) return;
-    if (!isYmd(edits.completion_date)) { setActionMsg('Error: completion date must be YYYY-MM-DD'); return; }
+    const cleanDate = normalizeDate(edits.completion_date);
+    if (cleanDate === null) { setActionMsg(`Error: ${DATE_ERROR}`); return; }
     setSaving(true);
     try {
-      await api.staging.accept(selected.id, edits);
+      await api.staging.accept(selected.id, { ...edits, completion_date: cleanDate });
       setActionMsg('Accepted ✓');
       const updated = rows.map(r =>
         r.id === selected.id ? { ...r, status: 'accepted' } : r
@@ -222,7 +223,7 @@ export default function ReviewPage() {
                   <input className="field-input" value={edits.provider ?? ''} onChange={e => updateEdit('provider', e.target.value)} />
                 </Field>
                 <Field label="Completion Date" lowConf={selected.low_conf_fields?.includes('completion_date')}>
-                  <input className="field-input" type="text" inputMode="numeric" placeholder="YYYY-MM-DD" maxLength={10} value={edits.completion_date ?? ''} onChange={e => updateEdit('completion_date', e.target.value)} />
+                  <input className="field-input" type="text" placeholder="YYYY-MM-DD" maxLength={24} value={edits.completion_date ?? ''} onChange={e => updateEdit('completion_date', e.target.value)} onBlur={() => { const n = normalizeDate(edits.completion_date); if (n) updateEdit('completion_date', n); }} />
                 </Field>
               </div>
               <div className="field-row-2">

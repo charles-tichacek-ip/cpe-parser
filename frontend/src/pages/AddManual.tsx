@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
-import { isYmd } from '../lib/date';
+import { normalizeDate, DATE_ERROR } from '../lib/date';
 import { DESIGNATIONS, DESIG_CATEGORIES, DELIVERY_METHODS } from '../lib/constants';
 import { presentationHours, presentationNote, DELIVERY_LABEL, type Delivery } from '../lib/presentation';
 
@@ -50,7 +50,8 @@ export default function AddManualPage() {
     setError('');
     if (!title.trim()) return setError('Title is required');
     if (!provider.trim()) return setError('Provider / sponsor is required');
-    if (!isYmd(date)) return setError('Date must be YYYY-MM-DD');
+    const cleanDate = normalizeDate(date);
+    if (cleanDate === null) return setError(DATE_ERROR);
     if (selected.length === 0) return setError('Pick at least one designation');
     const rows = selected.map(d => ({ designation: d, category: categories[d] || null, hours: Number(hoursFor(d)) }));
     if (rows.some(r => !Number.isFinite(r.hours) || r.hours < 0 || hoursFor(r.designation) === '')) {
@@ -66,7 +67,7 @@ export default function AddManualPage() {
       const { id } = await api.records.create({
         course_title: title.trim(),
         provider: provider.trim(),
-        completion_date: date || null,
+        completion_date: cleanDate || null,
         delivery_method: method || (presenting ? 'Conference' : null),
         is_verifiable: true,
         is_ethics: ethics,
@@ -97,8 +98,8 @@ export default function AddManualPage() {
           <Field label="Provider / Sponsor">
             <input className="field-input" value={provider} onChange={e => setProvider(e.target.value)} />
           </Field>
-          <Field label="Date" hint="YYYY-MM-DD">
-            <input className="field-input" type="text" inputMode="numeric" placeholder="YYYY-MM-DD" maxLength={10} value={date} onChange={e => setDate(e.target.value)} />
+          <Field label="Date" hint="Any common format works; saved as YYYY-MM-DD">
+            <input className="field-input" type="text" placeholder="YYYY-MM-DD" maxLength={24} value={date} onChange={e => setDate(e.target.value)} onBlur={() => { const n = normalizeDate(date); if (n) setDate(n); }} />
           </Field>
         </div>
 

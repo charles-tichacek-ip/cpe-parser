@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, apiFetch } from '../lib/api';
 import { ymd } from '../lib/date';
+import { displayHours } from '../lib/hours';
 
 const DESIGNATIONS = ['CIA', 'CISA', 'CPA', 'CITP', 'BABL'];
 const CURRENT_YEAR = new Date().getFullYear();
@@ -80,7 +81,7 @@ export default function RecordsPage() {
       ymd(r.completion_date),
       r.provider ?? '',
       r.course_title ?? '',
-      r.credit_hours ?? '',
+      displayHours(r).value ?? '',
       r.delivery_method ?? '',
       (r.designations ?? []).map((d: any) => d.designation).join('|'),
       r.notes ?? '',
@@ -168,7 +169,9 @@ export default function RecordsPage() {
                 </td>
                 <td className="title-cell">{r.course_title}</td>
                 <td className="provider-cell">{r.provider}</td>
-                <td className="hours-cell">{r.credit_hours}</td>
+                <td className="hours-cell" title={displayHours(r).breakdown || undefined}>
+                  {displayHours(r).value !== null ? displayHours(r).value!.toFixed(2) : ''}{displayHours(r).flex && '*'}
+                </td>
                 <td>
                   <div className="desig-chips">
                     {(r.designations ?? []).map((d: any) => (
@@ -190,7 +193,13 @@ export default function RecordsPage() {
       {/* Totals footer */}
       {filtered.length > 0 && (
         <div className="totals-bar">
-          <span>{filtered.reduce((s, r) => s + Number(r.credit_hours ?? 0), 0).toFixed(1)} total hours</span>
+          <span>{filtered.reduce((s, r) => s + (displayHours(r).value ?? 0), 0).toFixed(1)} total hours</span>
+          {filtered.some(r => displayHours(r).flex) && (
+            <>
+              <span className="sep">·</span>
+              <span className="muted">* lowest shown; hours differ by designation (hover for each)</span>
+            </>
+          )}
         </div>
       )}
     </div>
