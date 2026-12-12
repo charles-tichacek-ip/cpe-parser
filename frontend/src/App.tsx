@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
 import { configureAuth, useUser, loginUrl, accountUrl } from '@ipcharles/auth-client/react';
 import './index.css';
@@ -31,9 +31,10 @@ import RecordsPage from './pages/Records';
 import ReportingPage from './pages/Reporting';
 import DetailPage from './pages/Detail';
 
-function Sidebar({ userName }: { userName: string }) {
+function Sidebar({ userName, onHide }: { userName: string; onHide: () => void }) {
   return (
     <nav className="sidebar">
+      <button className="sidebar-toggle in-sidebar" onClick={onHide} title="Hide sidebar" aria-label="Hide sidebar">«</button>
       <div className="sidebar-logo">
         <div className="sidebar-logo-mark">CPE Parser</div>
         <div className="sidebar-logo-name">Certificate Log</div>
@@ -59,13 +60,29 @@ function Sidebar({ userName }: { userName: string }) {
   );
 }
 
+const SIDEBAR_KEY = 'cpe-sidebar-hidden';
+
+function useSidebarHidden(): [boolean, (hidden: boolean) => void] {
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem(SIDEBAR_KEY) === '1'; } catch { return false; }
+  });
+  const set = (v: boolean) => {
+    setHidden(v);
+    try { localStorage.setItem(SIDEBAR_KEY, v ? '1' : '0'); } catch { /* storage unavailable: just don't persist */ }
+  };
+  return [hidden, set];
+}
+
 export default function App() {
+  const [sidebarHidden, setSidebarHidden] = useSidebarHidden();
   return (
     <AuthGate>
       {user => (
         <BrowserRouter>
           <div className="app-layout">
-            <Sidebar userName={user.name} />
+            {sidebarHidden
+              ? <button className="sidebar-toggle floating" onClick={() => setSidebarHidden(false)} title="Show sidebar" aria-label="Show sidebar">☰</button>
+              : <Sidebar userName={user.name} onHide={() => setSidebarHidden(true)} />}
             <main className="main-content">
               <Routes>
                 <Route path="/" element={<UploadPage />} />
