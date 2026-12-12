@@ -73,6 +73,12 @@ export const api = {
     list: () => request<any[]>('/records'),
     summary: () => request<{ rows: any[]; cisa_cycle: { start: number; end: number; hours: number; target: number } }>('/records/summary'),
     get: (id: string) => request<any>(`/records/${id}`),
+    create: (data: any) =>
+      request<{ id: string }>('/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }),
     update: (id: string, data: any) =>
       request(`/records/${id}`, {
         method: 'PATCH',

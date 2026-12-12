@@ -30,6 +30,7 @@ import ReviewPage from './pages/Review';
 import RecordsPage from './pages/Records';
 import ReportingPage from './pages/Reporting';
 import DetailPage from './pages/Detail';
+import AddManualPage from './pages/AddManual';
 
 function Sidebar({ userName, onHide }: { userName: string; onHide: () => void }) {
   return (
@@ -48,6 +49,9 @@ function Sidebar({ userName, onHide }: { userName: string; onHide: () => void })
       </NavLink>
       <NavLink to="/records" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
         <span className="nav-icon">▤</span> Records
+      </NavLink>
+      <NavLink to="/add" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+        <span className="nav-icon">＋</span> Add Manually
       </NavLink>
       <NavLink to="/reporting" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
         <span className="nav-icon">◈</span> Reporting
@@ -89,6 +93,7 @@ export default function App() {
                 <Route path="/review" element={<ReviewPage />} />
                 <Route path="/records" element={<RecordsPage />} />
                 <Route path="/records/:id" element={<DetailPage />} />
+                <Route path="/add" element={<AddManualPage />} />
                 <Route path="/reporting" element={<ReportingPage />} />
               </Routes>
             </main>

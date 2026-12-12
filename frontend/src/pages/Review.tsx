@@ -2,20 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, openCertificate } from '../lib/api';
 import { ymd, isYmd } from '../lib/date';
-
-const DESIGNATIONS = ['CIA', 'CISA', 'CPA', 'CITP', 'BABL'];
-
-const DESIG_CATEGORIES: Record<string, string[]> = {
-  CIA:  ['Technical', 'Ethics', 'Other'],
-  CISA: ['IS Audit Process', 'IT Governance', 'Systems Acquisition', 'IT Operations', 'Protection of Information Assets'],
-  CPA:  ['Verifiable', 'Ethics', 'Other'],
-  CITP: ['Technical', 'Management', 'Other'],
-  BABL: ['Technical', 'Other'],
-};
-const DELIVERY_METHODS = [
-  'Live Webinar', 'On-Demand / Self-Study', 'In-Person',
-  'Conference', 'University Course', 'Other',
-];
+import { DESIGNATIONS, DELIVERY_METHODS } from '../lib/constants';
 
 function ConfBadge({ value }: { value: number }) {
   const pct = Math.round(value * 100);

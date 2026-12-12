@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { query, queryOne } from '../lib/db.js';
+import { db, query, queryOne } from '../lib/db.js';
 import { sendCertificate } from '../lib/certificate.js';
 
 export async function recordsRoutes(app: FastifyInstance) {
@@ -22,6 +22,69 @@ export async function recordsRoutes(app: FastifyInstance) {
        ORDER BY r.completion_date DESC NULLS LAST`
     );
     return reply.send(records);
+  });
+
+  // POST /records — add a record manually (no certificate), with per-designation hours.
+  app.post<{ Body: any }>('/records', async (request, reply) => {
+    const b = (request.body ?? {}) as Record<string, any>;
+    const DESIGS = ['CIA', 'CISA', 'CPA', 'CITP', 'BABL'];
+
+    const provider = String(b.provider ?? '').trim();
+    const courseTitle = String(b.course_title ?? '').trim();
+    if (!courseTitle) return reply.code(400).send({ error: 'Title is required' });
+    if (!provider) return reply.code(400).send({ error: 'Provider / sponsor is required' });
+
+    const date = b.completion_date ? String(b.completion_date) : null;
+    if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return reply.code(400).send({ error: 'Completion date must be YYYY-MM-DD' });
+    }
+
+    const rows: { designation: string; category: string | null; hours: number }[] = [];
+    for (const d of Array.isArray(b.designations) ? b.designations : []) {
+      const designation = String(d?.designation ?? '');
+      const hours = Number(d?.hours);
+      if (!DESIGS.includes(designation)) return reply.code(400).send({ error: `Unknown designation: ${designation}` });
+      if (!Number.isFinite(hours) || hours < 0 || hours > 1000) {
+        return reply.code(400).send({ error: `Invalid hours for ${designation}` });
+      }
+      if (rows.some(r => r.designation === designation)) continue;
+      rows.push({ designation, category: d?.category ? String(d.category) : null, hours });
+    }
+    if (rows.length === 0) return reply.code(400).send({ error: 'Pick at least one designation' });
+
+    const creditHours = Math.max(...rows.map(r => r.hours));
+
+    // Record + designation rows succeed or fail together.
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [record] } = await client.query(
+        `INSERT INTO cpe_records
+          (provider, course_title, completion_date, credit_hours, delivery_method,
+           is_verifiable, is_ethics, notes, raw_input)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         RETURNING id`,
+        [
+          provider, courseTitle, date, creditHours, b.delivery_method ? String(b.delivery_method) : null,
+          b.is_verifiable ?? true, b.is_ethics ?? false, b.notes ? String(b.notes) : null,
+          'manual entry',
+        ]
+      );
+      for (const r of rows) {
+        await client.query(
+          `INSERT INTO cpe_designations (cpe_record_id, designation, category, hours_claimed)
+           VALUES ($1,$2,$3,$4)`,
+          [record.id, r.designation, r.category, r.hours]
+        );
+      }
+      await client.query('COMMIT');
+      return reply.code(201).send({ id: record.id });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
   });
 
   // GET /records/summary — compliance summary by designation + year
