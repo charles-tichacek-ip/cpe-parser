@@ -9,6 +9,7 @@ export interface ParsedCPE {
   designations: string[];        // ["CIA","CISA",...]
   categories: Record<string, string>; // { CIA: "Ethics", CISA: "IS Audit" }
   is_verifiable: boolean;
+  is_ethics: boolean;            // course is explicitly about professional ethics
   notes: string;
   confidence: number;            // 0–1
   low_conf_fields: string[];
@@ -22,8 +23,8 @@ Return ONLY valid JSON matching this exact shape — no markdown, no preamble:
 {
   "provider": "string — organization that issued the CPE",
   "course_title": "string — full course or activity name",
-  "completion_date": "string — ISO 8601 (YYYY-MM-DD) or empty string if unknown",
-  "credit_hours": number or null,
+  "completion_date": "string — ISO 8601 (YYYY-MM-DD) or empty string if unknown. For multi-day events use the LAST day",
+  "credit_hours": number or null — CPE hours (see CREDIT HOURS below),
   "delivery_method": "one of: Live Webinar, On-Demand / Self-Study, In-Person, Conference, University Course, Other",
   "designations": ["array of applicable designations from: CIA, CISA, CPA, CITP, BABL"],
   "categories": {
@@ -33,19 +34,24 @@ Return ONLY valid JSON matching this exact shape — no markdown, no preamble:
     "CITP": "category string if CITP applies, else omit key"
   },
   "is_verifiable": true or false,
+  "is_ethics": true or false — true ONLY if the course is explicitly about professional ethics (see CATEGORIES),
   "notes": "string — any caveats, prerequisites, or relevant context",
   "confidence": number 0–1,
   "low_conf_fields": ["array of field names you were uncertain about"]
 }
 
 DESIGNATION RULES — INCLUDE BROADLY:
-Default to including CIA, CISA, CPA, and CITP unless the content is clearly irrelevant to a designation. Most professional development, leadership, ethics, technology, audit, finance, and business content qualifies for all four. Err on the side of inclusion — the reviewer will remove designations that don't apply.
+Default to including CIA, CISA, and CPA unless the content is clearly irrelevant to a designation. Most professional development, leadership, ethics, technology, audit, finance, and business content qualifies for all three. Include CITP whenever the content touches the CITP body of knowledge described below (CITP hours must fall within it, so do not add CITP for generic content). Err on the side of inclusion — the reviewer will remove designations that don't apply.
 
 Only exclude a designation if the content is unambiguously outside its scope:
 - Exclude CIA only if content has zero relevance to audit, risk, governance, or internal controls
 - Exclude CISA only if content has zero relevance to IT, systems, data, or information security
 - Exclude CPA only if content has zero relevance to business, finance, accounting, or professional competency
-- Exclude CITP only if content has zero relevance to technology, data, or digital topics
+- Exclude CITP only if content has zero relevance to the CITP body of knowledge (AICPA Global CITP content specification outline, three modules):
+    I. Information Security & Cyber Risks: information security governance and strategy, policies and standards, logical and physical access controls, authentication, business continuity / disaster recovery / incident response, cybersecurity threats, data breaches and privacy, vulnerability management, SOC for Cybersecurity
+    II. Business Intelligence, Data Management & Analytics: data management and governance, data analytics (including predictive and audit data analytics), business intelligence, digital transformation and technology disruptors, data integration and warehousing
+    III. IT Governance, Risks & Controls: IT governance and strategy, IT risk assessment, IT control frameworks, IT general and application controls, business process management, change management, assessment of IT controls, SOC reporting (System and Organization Controls)
+  Generic leadership, soft-skills or pure accounting content with no technology angle does not belong to CITP.
 - Include BABL for: AI governance, AI risk management, AI auditing, emerging technology, data ethics, algorithmic accountability, or any content touching AI/ML systems and their oversight
 
 CATEGORIES — BE SPECIFIC AND STRICT:
@@ -56,6 +62,12 @@ For each included designation, assign the most specific category:
 - CITP: "Technical" | "Management" | "Other"
 
 Only mark a category as "Ethics" if the course is explicitly about professional ethics — not just governance or conduct.
+
+CREDIT HOURS:
+- Use the CPE credit hours stated on the document. A stated figure always wins.
+- If no credit figure is stated but a duration is, use 1 CPE hour per 50 minutes of instruction (excluding breaks and meals), rounded to the nearest quarter hour, and add "credit_hours" to low_conf_fields.
+- If neither is available, return null and add "credit_hours" to low_conf_fields.
+- Do not add preparation time or apply multipliers. The reviewer handles presentations and other special cases.
 
 VERIFIABILITY (CPA Ontario):
 - Always set is_verifiable = true. Every document in this system is a certificate of completion or formal provider confirmation.
@@ -115,6 +127,7 @@ function normalize(p: any): ParsedCPE {
     designations: strArray(p?.designations),
     categories: p?.categories && typeof p.categories === 'object' && !Array.isArray(p.categories) ? p.categories : {},
     is_verifiable: typeof p?.is_verifiable === 'boolean' ? p.is_verifiable : true,
+    is_ethics: p?.is_ethics === true,
     notes: str(p?.notes),
     confidence: Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 0,
     low_conf_fields: strArray(p?.low_conf_fields),

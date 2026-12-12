@@ -29,7 +29,6 @@ export default function AddManualPage() {
   const [categories, setCategories] = useState<Record<string, string>>({});
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [ethics, setEthics] = useState(false);
-  const [verifiable, setVerifiable] = useState(true);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -69,7 +68,7 @@ export default function AddManualPage() {
         provider: provider.trim(),
         completion_date: date || null,
         delivery_method: method || (presenting ? 'Conference' : null),
-        is_verifiable: verifiable,
+        is_verifiable: true,
         is_ethics: ethics,
         notes: finalNotes || null,
         designations: rows,
@@ -180,13 +179,6 @@ export default function AddManualPage() {
             </label>
           </Field>
         )}
-
-        <Field label="Verifiable (CPA Ontario)" hint="Speaking, courses and exams are verifiable. Casual reading and on-the-job learning are not.">
-          <label className="toggle">
-            <input type="checkbox" checked={verifiable} onChange={e => setVerifiable(e.target.checked)} />
-            <span>{verifiable ? 'Verifiable' : 'Non-verifiable'}</span>
-          </label>
-        </Field>
 
         <Field label="Notes" hint={presenting ? 'The hours calculation is added to these notes automatically.' : undefined}>
           <textarea className="field-input" rows={3} value={notes} onChange={e => setNotes(e.target.value)} />
