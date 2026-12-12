@@ -5,3 +5,6 @@ dist/
 .env.*.local
 *.log
 .DS_Store
+
+# Reference policy PDFs (ISACA, IIA, CPA Ontario, etc.), kept local only
+policies/
