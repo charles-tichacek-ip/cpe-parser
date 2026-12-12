@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, apiFetch } from '../lib/api';
+import { ymd } from '../lib/date';
 
 const DESIGNATIONS = ['CIA', 'CISA', 'CPA', 'CITP', 'BABL'];
 const CURRENT_YEAR = new Date().getFullYear();
@@ -79,7 +80,7 @@ export default function RecordsPage() {
 
   function handleExportCSV() {
     const rows = filtered.map(r => [
-      r.completion_date ?? '',
+      ymd(r.completion_date),
       r.provider ?? '',
       r.course_title ?? '',
       r.credit_hours ?? '',
@@ -173,9 +174,7 @@ export default function RecordsPage() {
                   />
                 </td>
                 <td className="date-cell">
-                  {r.completion_date
-                    ? new Date(r.completion_date).toLocaleDateString('en-CA', { year: 'numeric', month: 'short' })
-                    : <span className="muted">—</span>}
+                  {r.completion_date ? ymd(r.completion_date) : <span className="muted">—</span>}
                 </td>
                 <td className="title-cell">{r.course_title}</td>
                 <td className="provider-cell">{r.provider}</td>

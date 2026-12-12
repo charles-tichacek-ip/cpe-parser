@@ -2,6 +2,9 @@ import pg from 'pg';
 
 const { Pool } = pg;
 
+// DATE (OID 1082) as a plain 'YYYY-MM-DD' string, not a JS Date serialized to a UTC timestamp.
+pg.types.setTypeParser(1082, (v: string) => v);
+
 export const db = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,

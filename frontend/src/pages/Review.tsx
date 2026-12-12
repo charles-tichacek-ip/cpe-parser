@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, openCertificate } from '../lib/api';
+import { ymd, isYmd } from '../lib/date';
 
 const DESIGNATIONS = ['CIA', 'CISA', 'CPA', 'CITP', 'BABL'];
 
@@ -72,6 +73,7 @@ export default function ReviewPage() {
 
   async function handleAccept() {
     if (!selected || selected.is_duplicate) return;
+    if (!isYmd(edits.completion_date)) { setActionMsg('Error: completion date must be YYYY-MM-DD'); return; }
     setSaving(true);
     try {
       await api.staging.accept(selected.id, edits);
@@ -161,7 +163,7 @@ export default function ReviewPage() {
                 >
                   <div className="list-row-date">
                     {row.parsed_data?.completion_date
-                      ? row.parsed_data.completion_date.slice(0, 7)
+                      ? ymd(row.parsed_data.completion_date)
                       : <span className="muted">undated</span>}
                   </div>
                   <div className="list-row-title">{row.parsed_data?.course_title ?? row.original_filename}</div>
@@ -185,7 +187,7 @@ export default function ReviewPage() {
                   onClick={() => selectRow(row)}
                 >
                   <div className="list-row-date muted">
-                    {row.parsed_data?.completion_date?.slice(0, 7) ?? '—'}
+                    {ymd(row.parsed_data?.completion_date) || '—'}
                   </div>
                   <div className="list-row-title muted">{row.parsed_data?.course_title ?? row.original_filename}</div>
                   <div className="list-row-meta">
@@ -233,7 +235,7 @@ export default function ReviewPage() {
                   <input className="field-input" value={edits.provider ?? ''} onChange={e => updateEdit('provider', e.target.value)} />
                 </Field>
                 <Field label="Completion Date" lowConf={selected.low_conf_fields?.includes('completion_date')}>
-                  <input className="field-input" type="date" value={edits.completion_date ?? ''} onChange={e => updateEdit('completion_date', e.target.value)} />
+                  <input className="field-input" type="text" inputMode="numeric" placeholder="YYYY-MM-DD" maxLength={10} value={edits.completion_date ?? ''} onChange={e => updateEdit('completion_date', e.target.value)} />
                 </Field>
               </div>
               <div className="field-row-2">

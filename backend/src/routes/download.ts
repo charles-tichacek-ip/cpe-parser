@@ -7,7 +7,7 @@ import archiver from 'archiver';
 // certificates/YYYY/DESIGNATION/filename.pdf
 function buildZipPath(record: any): string {
   const year = record.completion_date
-    ? String(new Date(record.completion_date).getFullYear())
+    ? String(record.completion_date).slice(0, 4)
     : 'undated';
 
   const designations: string[] = (record.designations ?? [])

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api, openCertificate } from '../lib/api';
+import { ymd, isYmd } from '../lib/date';
 
 export default function DetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +21,7 @@ export default function DetailPage() {
   }
 
   async function handleSave() {
+    if (!isYmd(edits.completion_date)) { alert('Completion date must be YYYY-MM-DD'); return; }
     setSaving(true);
     try {
       await api.records.update(id!, edits);
@@ -69,8 +71,8 @@ export default function DetailPage() {
       <div className="detail-grid">
         <DetailField label="Completion Date">
           {editing
-            ? <input className="field-input" type="date" value={edits.completion_date ?? ''} onChange={e => updateEdit('completion_date', e.target.value)} />
-            : <span>{record.completion_date ? new Date(record.completion_date).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'}</span>
+            ? <input className="field-input" type="text" inputMode="numeric" placeholder="YYYY-MM-DD" maxLength={10} value={ymd(edits.completion_date)} onChange={e => updateEdit('completion_date', e.target.value)} />
+            : <span className="mono">{ymd(record.completion_date) || '—'}</span>
           }
         </DetailField>
 
